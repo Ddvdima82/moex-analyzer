@@ -16,6 +16,8 @@ import logging
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+
+from data.ca_bundle import ssl_context
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, timedelta
 
@@ -32,7 +34,9 @@ def _get(url: str, *, method: str = "GET", data: bytes | None = None,
             method=method,
             headers=headers or {"User-Agent": "moex-analyzer/1.0"},
         )
-        with urllib.request.urlopen(req, timeout=_TIMEOUT) as r:
+        # Тот же бандл, что и requests: публичные CA из certifi и корень Минцифры.
+        # Проверка сертификата включена.
+        with urllib.request.urlopen(req, timeout=_TIMEOUT, context=ssl_context()) as r:
             return r.read()
     except Exception as exc:
         logger.debug("macro _get %s: %s", url, exc)

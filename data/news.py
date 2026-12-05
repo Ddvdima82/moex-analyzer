@@ -15,6 +15,8 @@ import threading
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+
+from data.ca_bundle import ssl_context
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import NamedTuple
@@ -58,7 +60,8 @@ def _fetch_rss(url: str) -> list[ET.Element]:
             url,
             headers={"User-Agent": "Mozilla/5.0 (compatible; moex-analyzer/1.0)"},
         )
-        with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT) as resp:
+        # Часть российских лент сидит на том же корне Минцифры, что и ISS.
+        with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT, context=ssl_context()) as resp:
             raw = resp.read()
         root = ET.fromstring(raw)
         # Стандартный RSS: root → channel → item
