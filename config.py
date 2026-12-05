@@ -31,6 +31,13 @@ def _load_local_env() -> None:
 
 _load_local_env()
 
+# До любых HTTPS. iss.moex.com подписан НУЦ Минцифры, этого корня нет в certifi.
+# Ошибка здесь — битый файл сертификата в репозитории, а не сетевой сбой:
+# молча стартовать и получить «нет данных» хуже, чем упасть на импорте.
+from data.ca_bundle import install_ca_bundle
+
+install_ca_bundle()
+
 import pathlib
 BASE_DIR: pathlib.Path = pathlib.Path(__file__).parent
 # Самокалибровка весов (calibration.py) — сгенерированный артефакт, как

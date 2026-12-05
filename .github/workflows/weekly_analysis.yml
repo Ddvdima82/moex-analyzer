@@ -43,6 +43,27 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      # iss.moex.com с ноября 2026 отдаёт цепочку Минцифры
+      # (Russian Trusted Root CA → Sub CA 2024 → *.moex.com). Корня нет в
+      # certifi, которым пользуется requests, и нет в системном хранилище
+      # ubuntu-latest — отсюда SSLError и «нет данных» при включённой проверке.
+      # Код собирает тот же бандл на локальном запуске; здесь он ещё и
+      # экспортируется в окружение джобы и ставится в системное хранилище,
+      # чтобы curl/openssl в этом же job видели тот же корень.
+      - name: Trust Russian Trusted CA
+        run: |
+          set -euo pipefail
+          BUNDLE="$(python -c 'from data.ca_bundle import install_ca_bundle; print(install_ca_bundle())')"
+          {
+            echo "REQUESTS_CA_BUNDLE=$BUNDLE"
+            echo "SSL_CERT_FILE=$BUNDLE"
+            echo "CURL_CA_BUNDLE=$BUNDLE"
+          } >> "$GITHUB_ENV"
+          sudo cp certs/russian_trusted_root_ca.pem /usr/local/share/ca-certificates/russian_trusted_root_ca.crt
+          sudo cp certs/russian_trusted_sub_ca.pem /usr/local/share/ca-certificates/russian_trusted_sub_ca.crt
+          sudo cp certs/russian_trusted_sub_ca_2024.pem /usr/local/share/ca-certificates/russian_trusted_sub_ca_2024.crt
+          sudo update-ca-certificates
+
       # История прогонов (SQLite) и самокалиброванные веса переживают запуски →
       # копятся тренды/бэктест, а калибровка видит полную накопленную статистику.
       # restore-keys подхватывает последний кэш, key с run_id пишет новый.
@@ -92,9 +113,8 @@ jobs:
 
       - name: Run analysis
         env:
-          # Рассылка legacy-скринера заблокирована: он не реализует протокол отчёта v0.3.
-          # Расписание и сбор данных сохранены. Не включать без проверки полного отчёта.
-          TELEGRAM_ENABLED: 'false'
+          # Только пятничный вечерний cron включает отправку. Ручной запуск — без рассылки.
+          TELEGRAM_ENABLED: ${{ github.event_name == 'schedule' && github.event.schedule == '0 17 * * 5' && 'true' || 'false' }}
           # Провайдер берётся из переменной репозитория, чтобы отключать/включать
           # сентимент без коммита: `gh variable set SENTIMENT_PROVIDER --body none`.
           # none помечает столп фолбэком → он исключается из скора, веса

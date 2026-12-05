@@ -23,6 +23,7 @@ from config import (
     RETRY_DELAY,
     today_msk,
 )
+from data.ca_bundle import ca_bundle_path
 
 logger = logging.getLogger(__name__)
 
@@ -32,10 +33,20 @@ logger = logging.getLogger(__name__)
 # ──────────────────────────────────────────────────────────────
 
 def _get(url: str, params: dict | None = None) -> dict | None:
-    """GET-запрос к MOEX ISS с повторными попытками."""
+    """GET-запрос к MOEX ISS с повторными попытками.
+
+    verify — бандл certifi + корневой/промежуточные CA Минцифры.
+    Проверка TLS не отключается: без этого корня ubuntu-latest и certifi
+    отвергают цепочку *.moex.com как self-signed.
+    """
     for attempt in range(1, RETRY_COUNT + 1):
         try:
-            resp = requests.get(url, params=params, timeout=REQUEST_TIMEOUT)
+            resp = requests.get(
+                url,
+                params=params,
+                timeout=REQUEST_TIMEOUT,
+                verify=ca_bundle_path(),
+            )
             resp.raise_for_status()
             return resp.json()
         except requests.RequestException as exc:
